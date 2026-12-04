@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadrage PoC IA — Fashion-Insta</title>
+  <style>
+    /* ─── Reset & base ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --fi-dark:   #0d0d14;
+      --fi-deep:   #13131f;
+      --fi-card:   #1b1b2e;
+      --fi-border: #2a2a45;
+      --fi-accent: #c9a96e;   /* gold */
+      --fi-rose:   #e8637a;   /* rose/red accent */
+      --fi-blue:   #5b8dee;
+      --fi-green:  #4ecb8d;
+      --fi-text:   #e8e8f0;
+      --fi-muted:  #9898b8;
+      --radius: 12px;
+      --slide-w: 1100px;
+      --slide-h: 680px;
+    }
+
+    body {
+      background: #090910;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: var(--fi-text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 32px 16px 60px;
+    }
+
+    /* ─── Slide shell ─── */
+    .deck { width: 100%; max-width: var(--slide-w); }
+
+    .slide {
+      display: none;
+      width: 100%;
+      min-height: var(--slide-h);
+      background: var(--fi-deep);
+      border: 1px solid var(--fi-border);
+      border-radius: var(--radius);
+      padding: 48px 56px;
+      position: relative;
+      overflow: hidden;
+      animation: fadeIn .35s ease;
+    }
+    .slide.active { display: flex; flex-direction: column; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* decorative corner band */
+    .slide::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 6px;
+      height: 100%;
+      background: linear-gradient(180deg, var(--fi-accent), var(--fi-rose));
+      border-radius: var(--radius) 0 0 var(--radius);
+    }
+
+    /* slide number badge */
+    .slide-num {
+      position: absolute;
+      top: 20px; right: 24px;
+      font-size: .72rem;
+      color: var(--fi-muted);
+      letter-spacing: .1em;
+    }
+
+    /* ─── Navigation ─── */
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+
+    .nav button {
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      color: var(--fi-text);
+      padding: 10px 28px;
+      border-radius: 50px;
+      font-size: .85rem;
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+    }
+    .nav button:hover { background: var(--fi-border); border-color: var(--fi-accent); }
+    .nav button:disabled { opacity: .35; cursor: not-allowed; }
+    .nav button.primary { background: var(--fi-accent); color: #0d0d14; border-color: var(--fi-accent); font-weight: 700; }
+    .nav button.primary:hover { background: #d9b97e; }
+
+    #progress-label { font-size: .8rem; color: var(--fi-muted); min-width: 70px; text-align: center; }
+
+    /* thumbnail dots */
+    .dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--fi-border);
+      cursor: pointer;
+      transition: background .2s, transform .2s;
+    }
+    .dot.active { background: var(--fi-accent); transform: scale(1.4); }
+
+    /* ─── Typography helpers ─── */
+    .slide-tag {
+      font-size: .68rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--fi-accent);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    h1 { font-size: 2.4rem; font-weight: 800; line-height: 1.15; }
+    h2 { font-size: 1.6rem; font-weight: 700; line-height: 1.2; margin-bottom: 18px; }
+    h3 { font-size: 1.05rem; font-weight: 700; color: var(--fi-accent); margin-bottom: 8px; }
+    h4 { font-size: .88rem; font-weight: 700; color: var(--fi-muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+
+    p  { font-size: .88rem; line-height: 1.65; color: var(--fi-text); }
+    small { font-size: .78rem; color: var(--fi-muted); line-height: 1.55; }
+
+    /* ─── Layout helpers ─── */
+    .cols { display: grid; gap: 20px; }
+    .cols-2 { grid-template-columns: 1fr 1fr; }
+    .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .cols-2-1 { grid-template-columns: 2fr 1fr; }
+    .cols-1-2 { grid-template-columns: 1fr 2fr; }
+
+    .card {
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+    }
+    .card.accent { border-color: var(--fi-accent); }
+    .card.rose   { border-color: var(--fi-rose); }
+    .card.blue   { border-color: var(--fi-blue); }
+    .card.green  { border-color: var(--fi-green); }
+
+    ul { list-style: none; padding: 0; }
+    ul li {
+      font-size: .84rem;
+      line-height: 1.6;
+      padding: 4px 0 4px 18px;
+      position: relative;
+      color: var(--fi-text);
+    }
+    ul li::before {
+      content: '▸';
+      position: absolute;
+      left: 0;
+      color: var(--fi-accent);
+      font-size: .7rem;
+      top: 6px;
+    }
+
+    /* badge / chip */
+    .chip {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 50px;
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .05em;
+    }
+    .chip-gold  { background: rgba(201,169,110,.15); color: var(--fi-accent); border: 1px solid var(--fi-accent); }
+    .chip-rose  { background: rgba(232,99,122,.15);  color: var(--fi-rose);   border: 1px solid var(--fi-rose); }
+    .chip-blue  { background: rgba(91,141,238,.15);  color: var(--fi-blue);   border: 1px solid var(--fi-blue); }
+    .chip-green { background: rgba(78,203,141,.15);  color: var(--fi-green);  border: 1px solid var(--fi-green); }
+
+    .kpi-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+    .kpi {
+      flex: 1; min-width: 120px;
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .kpi-val { font-size: 1.4rem; font-weight: 800; color: var(--fi-accent); }
+    .kpi-lbl { font-size: .7rem; color: var(--fi-muted); margin-top: 4px; }
+
+    .divider {
+      width: 48px; height: 3px;
+      background: linear-gradient(90deg, var(--fi-accent), var(--fi-rose));
+      border-radius: 2px;
+      margin: 14px 0 20px;
+    }
+
+    /* tag row */
+    .tag-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+
+    /* step row for phases */
+    .phase-row { display: flex; gap: 10px; align-items: stretch; margin-top: 16px; }
+    .phase {
+      flex: 1;
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .phase-title {
+      font-size: .75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--fi-accent);
+      margin-bottom: 8px;
+    }
+    .phase ul li { font-size: .78rem; }
+
+    /* profile pill table */
+    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .profile-card {
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .profile-icon {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+    .profile-name { font-size: .85rem; font-weight: 700; }
+    .profile-cost { font-size: .72rem; color: var(--fi-muted); margin-top: 2px; }
+    .profile-role { font-size: .75rem; color: var(--fi-muted); margin-top: 4px; line-height: 1.5; }
+
+    /* risk table */
+    .risk-table { width: 100%; border-collapse: collapse; font-size: .8rem; margin-top: 12px; }
+    .risk-table th { text-align: left; padding: 8px 12px; background: var(--fi-card); color: var(--fi-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; border-bottom: 1px solid var(--fi-border); }
+    .risk-table td { padding: 8px 12px; border-bottom: 1px solid var(--fi-border); vertical-align: top; }
+    .risk-table tr:last-child td { border-bottom: none; }
+
+    /* cover specific */
+    .cover-header { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+    .cover-logo { font-size: .9rem; font-weight: 800; letter-spacing: .25em; color: var(--fi-accent); margin-bottom: 32px; }
+    .cover-sub { font-size: 1.05rem; color: var(--fi-muted); margin-top: 12px; }
+    .cover-meta { margin-top: 40px; display: flex; gap: 24px; }
+    .cover-meta-item { font-size: .75rem; }
+    .cover-meta-item span { display: block; color: var(--fi-muted); margin-bottom: 2px; }
+
+    /* approach option boxes */
+    .option-box {
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+    .option-box.preferred { border-color: var(--fi-accent); }
+    .option-label {
+      font-size: .68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      margin-bottom: 8px;
+    }
+    .pro-con { display: flex; gap: 14px; margin-top: 10px; }
+    .pro-con div { flex: 1; }
+    .pro-con .label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+    .pro-con .label.pro { color: var(--fi-green); }
+    .pro-con .label.con { color: var(--fi-rose); }
+    .pro-con ul li { font-size: .76rem; }
+    .pro-con ul li::before { color: inherit; }
+
+    /* metric circle */
+    .metric-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+    .metric {
+      background: var(--fi-card);
+      border: 1px solid var(--fi-border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      flex: 1;
+      min-width: 130px;
+      text-align: center;
+    }
+    .metric-name { font-size: .72rem; color: var(--fi-muted); text-transform: uppercase; letter-spacing: .07em; }
+    .metric-val  { font-size: 1.2rem; font-weight: 800; color: var(--fi-green); margin: 6px 0 2px; }
+    .metric-desc { font-size: .7rem; color: var(--fi-muted); }
+
+    /* timeline bar */
+    .timeline { display: flex; gap: 0; margin-top: 16px; overflow-x: auto; }
+    .tl-phase {
+      flex: 1;
+      min-width: 140px;
+      border-top: 3px solid var(--fi-accent);
+      padding: 12px 14px 10px;
+      position: relative;
+    }
+    .tl-phase:nth-child(2) { border-color: var(--fi-blue); }
+    .tl-phase:nth-child(3) { border-color: var(--fi-green); }
+    .tl-phase:nth-child(4) { border-color: var(--fi-rose); }
+    .tl-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--fi-accent);
+      position: absolute;
+      top: -7px; left: 14px;
+    }
+    .tl-phase:nth-child(2) .tl-dot { background: var(--fi-blue); }
+    .tl-phase:nth-child(3) .tl-dot { background: var(--fi-green); }
+    .tl-phase:nth-child(4) .tl-dot { background: var(--fi-rose); }
+    .tl-name { font-size: .78rem; font-weight: 700; margin-bottom: 4px; }
+    .tl-dur  { font-size: .68rem; color: var(--fi-muted); margin-bottom: 8px; }
+    .tl-phase ul li { font-size: .73rem; }
+
+    footer-bar {
+      display: block;
+      width: 100%; max-width: var(--slide-w);
+      text-align: right;
+      font-size: .7rem;
+      color: var(--fi-border);
+      margin-top: 8px;
+      padding-right: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="deck">
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 1 — Couverture
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide active">
+    <div class="slide-num">01 / 10</div>
+    <div class="cover-header">
+      <div class="cover-logo">FASHION-INSTA</div>
+      <div class="slide-tag">Document de Cadrage — Proof of Concept</div>
+      <h1>Application Mobile IA<br/>de Recommandation<br/>Vestimentaire</h1>
+      <p class="cover-sub">Formalisation du PoC IA — Présentation COMEX</p>
+      <div class="divider"></div>
+      <div class="cover-meta">
+        <div class="cover-meta-item">
+          <span>Commanditaire</span>
+          Alicia — VP Product
+        </div>
+        <div class="cover-meta-item">
+          <span>Destinataires</span>
+          COMEX Fashion-Insta
+        </div>
+        <div class="cover-meta-item">
+          <span>Horizon</span>
+          Validation PoC → POC → Production
+        </div>
+        <div class="cover-meta-item">
+          <span>Cloud</span>
+          Microsoft Azure
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 2 — Contexte & Chiffres Clés
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">02 / 10</div>
+    <div class="slide-tag">Contexte</div>
+    <h2>Fashion-Insta — Chiffres Clés 2024</h2>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-val">10,4 M€</div><div class="kpi-lbl">CA Global</div></div>
+      <div class="kpi"><div class="kpi-val">11</div><div class="kpi-lbl">Magasins physiques</div></div>
+      <div class="kpi"><div class="kpi-val">950 k</div><div class="kpi-lbl">Visiteurs e-commerce / an</div></div>
+      <div class="kpi"><div class="kpi-val">5,2 M€</div><div class="kpi-lbl">CA E-commerce</div></div>
+      <div class="kpi"><div class="kpi-val">400 k</div><div class="kpi-lbl">Utilisateurs cibles app</div></div>
+    </div>
+
+    <div class="cols cols-2">
+      <div class="card">
+        <h3>Contexte du Projet</h3>
+        <p>Fashion-Insta commercialise des vêtements via <strong>11 magasins physiques</strong> et un <strong>site e-commerce</strong>. Le projet IA le plus prometteur du roadmap est le développement d'une <strong>application mobile de recommandation</strong> vestimentaire basée sur des photos.</p>
+        <br/>
+        <p>L'objectif : permettre à l'utilisateur de prendre en photo ses propres vêtements et recevoir des recommandations de vêtements similaires dans le catalogue Fashion-Insta.</p>
+      </div>
+      <div class="card">
+        <h3>Styles Proposés</h3>
+        <ul>
+          <li>Essentiel Urbain — polyvalent ville &amp; bureau</li>
+          <li>Casual Chic — confortable et élégant</li>
+          <li>Professionnel Moderne — costumes, chemises, tailleurs</li>
+          <li>Streetwear — graphique, oversize</li>
+          <li>Bohème Féminin — robes fluides, imprimés</li>
+        </ul>
+        <br/>
+        <h4>Données disponibles</h4>
+        <small>Chaque référence produit dispose de plusieurs images (angles, portés), une description, le prix et des tags de style. Les données ne sont pas encore centralisées dans un SI unique.</small>
+      </div>
+    </div>
+
+    <div class="tag-row" style="margin-top:14px;">
+      <span class="chip chip-gold">+14% CA Web estimé sur 24 mois</span>
+      <span class="chip chip-blue">+4% CA Magasins sur 24 mois</span>
+      <span class="chip chip-rose">~400k utilisateurs actifs cibles</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 3 — Expression des Besoins Métiers
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">03 / 10</div>
+    <div class="slide-tag">Expression des Besoins</div>
+    <h2>Besoins Métiers Identifiés</h2>
+    <small style="display:block;margin-bottom:16px;">Synthèse de l'atelier animé par Alicia — VP Product</small>
+
+    <div class="cols cols-3">
+      <div class="card accent">
+        <h3>Recommandation par Garde-Robe</h3>
+        <ul>
+          <li>Compte nominatif requis pour accéder à l'outil</li>
+          <li>Prise de photos de ses propres vêtements</li>
+          <li>Collection et gestion des photos dans l'application</li>
+          <li>Recommandation de vêtements basée sur les photos stockées</li>
+          <li>Affichage du vêtement recommandé sur la photo utilisateur (try-on virtuel)</li>
+          <li>Changement de couleur et de style du vêtement recommandé</li>
+        </ul>
+      </div>
+      <div class="card blue">
+        <h3>Recommandation par Préférences</h3>
+        <ul>
+          <li>Définition de styles préférés parmi ceux de l'application</li>
+          <li>Référencement de marques préférées (Fashion-Insta)</li>
+          <li>Référencement de blogs, influenceurs, tendances</li>
+          <li>Propositions basées sur styles, marques et sources</li>
+          <li>Notation de la pertinence des propositions</li>
+        </ul>
+      </div>
+      <div class="card rose">
+        <h3>Conformité &amp; RGPD</h3>
+        <ul>
+          <li>Gestion de la désinscription au service</li>
+          <li>Modification et suppression des données personnelles</li>
+          <li>Gestion de la durée de conservation</li>
+          <li>Purge automatique après inactivité prolongée</li>
+          <li>Protection des images : pas d'usage pour entraîner des LLMs tiers</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <h3>Impact Business Estimé par le Marketing</h3>
+      <div class="cols cols-3">
+        <div>
+          <small><strong style="color:var(--fi-accent)">+14% CA Web</strong><br/>L'application renvoie vers le site pour les achats — estimation sur 24 mois</small>
+        </div>
+        <div>
+          <small><strong style="color:var(--fi-blue)">+4% CA Magasins</strong><br/>L'application attire de nouveaux clients en magasin — estimation sur 24 mois</small>
+        </div>
+        <div>
+          <small><strong style="color:var(--fi-green)">400k utilisateurs</strong><br/>Cible d'utilisateurs actifs au moins 1x/an, dont plusieurs dizaines de milliers très actifs</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 4 — Valeur Ajoutée de l'IA
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">04 / 10</div>
+    <div class="slide-tag">Pourquoi l'IA ?</div>
+    <h2>Valeur Ajoutée de l'Intelligence Artificielle</h2>
+
+    <div class="cols cols-2">
+      <div>
+        <div class="card accent" style="margin-bottom:14px;">
+          <h3>Reconnaissance Visuelle &amp; Similarité</h3>
+          <p>L'IA permet d'analyser automatiquement le style, la couleur, la coupe et la matière d'un vêtement à partir d'une simple photo. Sans IA, ce traitement nécessiterait un catalogue manuellement étiqueté et une recherche par filtres, sans personnalisation réelle.</p>
+        </div>
+        <div class="card blue">
+          <h3>Personnalisation à Grande Échelle</h3>
+          <p>Les modèles de recommandation apprennent les préférences implicites de chaque utilisateur à partir de son historique de photos et d'interactions. Il est impossible de faire cela manuellement pour 400 000 utilisateurs cibles.</p>
+        </div>
+      </div>
+      <div>
+        <div class="card rose" style="margin-bottom:14px;">
+          <h3>Virtual Try-On (Essayage Virtuel)</h3>
+          <p>Les modèles génératifs (ex : Stable Diffusion, VITON) permettent d'incruster virtuellement un vêtement sur la photo d'un utilisateur. Cette fonctionnalité différenciante est exclusivement rendue possible par l'IA générative.</p>
+        </div>
+        <div class="card green">
+          <h3>ROI Mesurable</h3>
+          <ul>
+            <li>Hausse du taux de conversion e-commerce</li>
+            <li>Réduction du taux de retour produit</li>
+            <li>Augmentation du panier moyen</li>
+            <li>Fidélisation accrue des clients</li>
+            <li>Données comportementales pour le marketing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 5 — Périmètre du PoC
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">05 / 10</div>
+    <div class="slide-tag">Périmètre</div>
+    <h2>Périmètre du Proof of Concept</h2>
+
+    <div class="cols cols-2">
+      <div class="card accent">
+        <h3>✅ Dans le scope du PoC</h3>
+        <ul>
+          <li>Reconnaissance visuelle des vêtements à partir d'une photo (image embedding)</li>
+          <li>Recommandation de vêtements similaires dans le catalogue Fashion-Insta</li>
+          <li>Évaluation de la pertinence du modèle (métrique technique &amp; métier)</li>
+          <li>Pipeline de données : ingestion des images produits et métadonnées</li>
+          <li>Prototype d'API REST retournant des recommandations</li>
+        </ul>
+      </div>
+      <div class="card rose">
+        <h3>❌ Hors scope du PoC</h3>
+        <ul>
+          <li>Développement de l'application mobile (frontend)</li>
+          <li>Virtual try-on (essayage virtuel) — phase production</li>
+          <li>Recommandation basée sur les blogs et influenceurs</li>
+          <li>Gestion du compte utilisateur et authentification</li>
+          <li>Mise en production complète (MLOps / monitoring)</li>
+          <li>Interface de gestion des données RGPD</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <h4>Principe directeur</h4>
+      <p>Le PoC valide la <strong>fonctionnalité centrale</strong> : la recommandation par similarité visuelle. C'est le composant IA/ML sans lequel le reste du projet ne peut pas exister. L'objectif est de démontrer la faisabilité technique rapidement, avec un périmètre restreint et des résultats interprétables par le COMEX.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 6 — Approche Technique
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">06 / 10</div>
+    <div class="slide-tag">Approche Technique</div>
+    <h2>Approches ML/IA — Comparaison</h2>
+
+    <div class="cols cols-2" style="margin-bottom:14px;">
+      <div class="option-box preferred">
+        <div class="option-label" style="color:var(--fi-accent);">⭐ Option A — Recommandé : Vision Embedding + Similarité Cosinus</div>
+        <p style="font-size:.82rem;">Utilisation d'un modèle de vision pré-entraîné (ex : <strong>CLIP, ResNet, ViT</strong>) pour encoder images utilisateurs et produits en vecteurs. Recherche des produits les plus proches par similarité cosinus dans un index vectoriel (Azure AI Search).</p>
+        <div class="pro-con">
+          <div>
+            <div class="label pro">Pour</div>
+            <ul>
+              <li>Modèle pré-entraîné disponible (peu de data)</li>
+              <li>Résultats rapidement interprétables</li>
+              <li>Scalable à Azure AI Search</li>
+              <li>Coût de calcul maîtrisé</li>
+            </ul>
+          </div>
+          <div>
+            <div class="label con">Contre</div>
+            <ul>
+              <li>Fine-tuning nécessaire pour le domaine mode</li>
+              <li>Qualité des embeddings dépend du dataset</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="option-box">
+        <div class="option-label" style="color:var(--fi-muted);">Option B — LLM Multimodal (GPT-4o / Claude Vision)</div>
+        <p style="font-size:.82rem;">Envoi de l'image à un LLM multimodal qui décrit le vêtement, puis recherche textuelle dans le catalogue. Le LLM peut aussi analyser les préférences de style exprimées en langage naturel.</p>
+        <div class="pro-con">
+          <div>
+            <div class="label pro">Pour</div>
+            <ul>
+              <li>Zero-shot, aucun entraînement requis</li>
+              <li>Compréhension sémantique riche</li>
+              <li>Facilement extensible aux blogs/influenceurs</li>
+            </ul>
+          </div>
+          <div>
+            <div class="label con">Contre</div>
+            <ul>
+              <li>Coût par appel API élevé</li>
+              <li>Données images envoyées à un tiers (RGPD)</li>
+              <li>Latence plus élevée</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>Données d'entraînement / évaluation</h4>
+      <div class="cols cols-3">
+        <div><small><strong style="color:var(--fi-accent)">Catalogue Fashion-Insta</strong><br/>Images produits multi-angles, tags styles, descriptions — ~840 références, extraction ~3 jours-homme DE</small></div>
+        <div><small><strong style="color:var(--fi-blue)">Dataset Public</strong><br/>DeepFashion, Polyvore, iMaterialist (Kaggle) pour l'entraînement/fine-tuning et la diversité de styles</small></div>
+        <div><small><strong style="color:var(--fi-green)">Données Utilisateurs (simulées)</strong><br/>Jeu de test synthétique : photos de tenues types pour simuler les cas d'usage réels du PoC</small></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 7 — Critères de Succès
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">07 / 10</div>
+    <div class="slide-tag">Critères de Succès</div>
+    <h2>Critères de Succès du PoC</h2>
+
+    <div class="metric-row">
+      <div class="metric">
+        <div class="metric-name">Précision Top-5</div>
+        <div class="metric-val">≥ 60%</div>
+        <div class="metric-desc">Au moins 3 reco. sur 5 jugées pertinentes par l'évaluateur</div>
+      </div>
+      <div class="metric">
+        <div class="metric-name">Recall@10</div>
+        <div class="metric-val">≥ 50%</div>
+        <div class="metric-desc">Parmi les 10 meilleurs résultats, ≥ 50% correspondent au style</div>
+      </div>
+      <div class="metric" style="border-color:var(--fi-blue);">
+        <div class="metric-name">Latence API</div>
+        <div class="metric-val">&lt; 3s</div>
+        <div class="metric-desc">Temps de réponse acceptable pour l'expérience mobile</div>
+      </div>
+      <div class="metric" style="border-color:var(--fi-rose);">
+        <div class="metric-name">Score Métier</div>
+        <div class="metric-val">≥ 3,5 / 5</div>
+        <div class="metric-desc">Note de pertinence moyenne donnée par les évaluateurs métiers</div>
+      </div>
+    </div>
+
+    <div class="cols cols-2" style="margin-top:14px;">
+      <div class="card">
+        <h3>Critère Technique</h3>
+        <ul>
+          <li>Le modèle génère des recommandations cohérentes avec le style visuel de l'image fournie</li>
+          <li>Le pipeline d'ingestion traite 100% des références catalogue</li>
+          <li>L'API retourne des résultats en moins de 3 secondes sur infrastructure Azure</li>
+          <li>Le modèle est reproductible et versionnée (MLflow ou Azure ML)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Critère Métier (sens business)</h3>
+        <ul>
+          <li>Un panel de 5 acheteurs/stylistes valide la pertinence des recommandations</li>
+          <li>Les recommandations restent dans la gamme de prix de la tenue source (±30%)</li>
+          <li>Le système distingue correctement les 5 styles Fashion-Insta</li>
+          <li>Aucune donnée personnelle ne transite vers un LLM externe</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px; border-color:var(--fi-rose);">
+      <h4>Condition d'échec du PoC</h4>
+      <small>Si la précision Top-5 est inférieure à 40% après fine-tuning, ou si la latence dépasse 5 secondes, le PoC est considéré comme non concluant. Une analyse des causes sera menée avant de reconsidérer l'approche.</small>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 8 — Timeline du PoC
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">08 / 10</div>
+    <div class="slide-tag">Planning</div>
+    <h2>Timeline du PoC — 10 Semaines</h2>
+
+    <div class="timeline">
+      <div class="tl-phase">
+        <div class="tl-dot"></div>
+        <div class="tl-name">Phase 1</div>
+        <div class="tl-dur" style="color:var(--fi-accent)">Sem. 1-2 · Cadrage &amp; Data</div>
+        <ul>
+          <li>Extraction du catalogue (images, tags, prix)</li>
+          <li>Exploration &amp; nettoyage des données</li>
+          <li>Sélection du dataset public complémentaire</li>
+          <li>Architecture technique validée</li>
+        </ul>
+        <br/>
+        <small style="color:var(--fi-muted)">DE ×2 · DS ×1 · Tech Lead ×1</small>
+      </div>
+      <div class="tl-phase">
+        <div class="tl-dot"></div>
+        <div class="tl-name">Phase 2</div>
+        <div class="tl-dur" style="color:var(--fi-blue)">Sem. 3-6 · Modélisation</div>
+        <ul>
+          <li>Encodage des images (CLIP / ResNet)</li>
+          <li>Fine-tuning sur le catalogue Fashion-Insta</li>
+          <li>Index vectoriel Azure AI Search</li>
+          <li>Évaluation Précision Top-5 &amp; Recall</li>
+        </ul>
+        <br/>
+        <small style="color:var(--fi-muted)">DS ×3 · DE ×1 · Tech Lead ×1</small>
+      </div>
+      <div class="tl-phase">
+        <div class="tl-dot"></div>
+        <div class="tl-name">Phase 3</div>
+        <div class="tl-dur" style="color:var(--fi-green)">Sem. 7-9 · API &amp; Démo</div>
+        <ul>
+          <li>Développement API REST (Azure Functions)</li>
+          <li>Interface de démo légère</li>
+          <li>Tests de charge &amp; latence</li>
+          <li>Validation panel métiers</li>
+        </ul>
+        <br/>
+        <small style="color:var(--fi-muted)">DS ×1 · DE ×1 · MLOps ×1 · Tech Lead ×1</small>
+      </div>
+      <div class="tl-phase">
+        <div class="tl-dot"></div>
+        <div class="tl-name">Phase 4</div>
+        <div class="tl-dur" style="color:var(--fi-rose)">Sem. 10 · Bilan</div>
+        <ul>
+          <li>Rapport des résultats PoC</li>
+          <li>Go/No-Go décision</li>
+          <li>Recommandations pour la phase production</li>
+        </ul>
+        <br/>
+        <small style="color:var(--fi-muted)">Équipe complète · Alicia</small>
+      </div>
+    </div>
+
+    <div class="cols cols-2" style="margin-top:16px;">
+      <div class="card">
+        <h4>Profils impliqués dans le PoC</h4>
+        <ul>
+          <li>3 Data Scientists — modélisation, évaluation</li>
+          <li>2 Data Engineers — pipelines, ingestion données</li>
+          <li>1 Tech Lead — architecture, choix technos Azure</li>
+          <li>1 MLOps — déploiement API, monitoring</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Instances de pilotage</h4>
+        <ul>
+          <li>Copil hebdomadaire avec Alicia (VP Product)</li>
+          <li>Point bi-hebdomadaire avec experts métiers</li>
+          <li>Revue de sprint Phases 2 &amp; 3 (toutes les 2 sem.)</li>
+          <li>Présentation finale COMEX — Semaine 10</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 9 — Risques RGPD & Données Personnelles
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">09 / 10</div>
+    <div class="slide-tag">Conformité</div>
+    <h2>Risques RGPD &amp; Protection des Données</h2>
+    <small style="display:block;margin-bottom:14px;">Point critique soulevé par le DPO — présent au COMEX</small>
+
+    <table class="risk-table">
+      <thead>
+        <tr>
+          <th>Risque</th>
+          <th>Description</th>
+          <th>Mesure de mitigation</th>
+          <th>Niveau</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Images personnelles → LLM tiers</strong></td>
+          <td>Envoi de photos utilisateurs à une API externe (OpenAI, etc.) sans consentement explicite</td>
+          <td>Utiliser des modèles auto-hébergés sur Azure (CLIP, ViT). Si LLM externe, anonymiser l'image avant envoi.</td>
+          <td><span class="chip chip-rose">Élevé</span></td>
+        </tr>
+        <tr>
+          <td><strong>Stockage des photos non sécurisé</strong></td>
+          <td>Photos de l'utilisateur stockées sans chiffrement ni contrôle d'accès</td>
+          <td>Chiffrement AES-256 au repos (Azure Blob Storage), accès via tokens temporaires SAS</td>
+          <td><span class="chip chip-rose">Élevé</span></td>
+        </tr>
+        <tr>
+          <td><strong>Durée de conservation illimitée</strong></td>
+          <td>Les photos et historiques d'utilisation conservés indéfiniment</td>
+          <td>Politique de rétention automatique : purge après N mois d'inactivité (configurable par l'utilisateur)</td>
+          <td><span class="chip chip-gold">Moyen</span></td>
+        </tr>
+        <tr>
+          <td><strong>Absence de droit à l'oubli</strong></td>
+          <td>L'utilisateur ne peut pas supprimer ses données facilement</td>
+          <td>Interface RGPD dans l'app : suppression compte, téléchargement des données (DSAR), désinscription</td>
+          <td><span class="chip chip-gold">Moyen</span></td>
+        </tr>
+        <tr>
+          <td><strong>Profilage comportemental</strong></td>
+          <td>Croisement des historiques de navigation, achats et photos = profilage sensible</td>
+          <td>Cloisonnement des données, consentement granulaire, mention claire dans la politique de confidentialité</td>
+          <td><span class="chip chip-blue">Faible</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="card" style="margin-top:14px; border-color:var(--fi-green);">
+      <h4>Principes RGPD appliqués au projet</h4>
+      <div class="cols cols-3">
+        <small><strong style="color:var(--fi-green)">Minimisation des données</strong><br/>Ne collecter que les photos nécessaires à la recommandation — pas de biométrie faciale.</small>
+        <small><strong style="color:var(--fi-green)">Privacy by Design</strong><br/>Anonymisation intégrée dans le pipeline dès la phase PoC — pas en post-traitement.</small>
+        <small><strong style="color:var(--fi-green)">Transparence</strong><br/>Informer l'utilisateur de l'usage de ses images, obtenir un consentement explicite et révocable.</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 10 — Synthèse & Prochaines Étapes
+  ════════════════════════════════════════════════════════════ -->
+  <div class="slide">
+    <div class="slide-num">10 / 10</div>
+    <div class="slide-tag">Synthèse</div>
+    <h2>Synthèse &amp; Prochaines Étapes</h2>
+
+    <div class="cols cols-2" style="margin-bottom:14px;">
+      <div class="card accent">
+        <h3>Ce que le PoC valide</h3>
+        <ul>
+          <li>Faisabilité de la recommandation visuelle par similarité</li>
+          <li>Pertinence du catalogue Fashion-Insta comme base de données</li>
+          <li>Performance acceptable (latence &lt; 3s, précision ≥ 60%)</li>
+          <li>Architecture Azure scalable pour la production</li>
+          <li>Conformité RGPD dès la phase PoC</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Engagements demandés au COMEX</h3>
+        <ul>
+          <li>Validation du budget PoC (estimation phase suivante)</li>
+          <li>Accès complet au catalogue images Fashion-Insta</li>
+          <li>Mobilisation de l'équipe Data (8 personnes)</li>
+          <li>Disponibilité d'un panel de 5 testeurs métiers</li>
+          <li>Environnement Azure provisionné avant Semaine 1</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="phase-row">
+      <div class="phase">
+        <div class="phase-title" style="color:var(--fi-accent);">Maintenant → S10</div>
+        <ul>
+          <li>PoC — Recommandation Visuelle</li>
+          <li>Validation COMEX</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="phase-title" style="color:var(--fi-blue);">S11 → S30</div>
+        <ul>
+          <li>Phase 1 Production</li>
+          <li>System Design complet</li>
+          <li>Recommandation + Try-On</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="phase-title" style="color:var(--fi-green);">S31 → S52</div>
+        <ul>
+          <li>Déploiement Mobile App</li>
+          <li>MLOps &amp; Monitoring</li>
+          <li>RGPD complet</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="phase-title" style="color:var(--fi-rose);">Année 2</div>
+        <ul>
+          <li>Montée en charge 400k users</li>
+          <li>Recommandation tendances &amp; blogs</li>
+          <li>ROI mesuré (+14% CA Web)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:24px;">
+      <p style="font-size:.85rem; color:var(--fi-muted);">Document préparé pour le COMEX Fashion-Insta &nbsp;·&nbsp; Responsable : VP Product Alicia &nbsp;·&nbsp; Cloud : Microsoft Azure</p>
+    </div>
+  </div>
+
+</div><!-- /.deck -->
+
+<!-- ─── Navigation ─── -->
+<nav class="nav">
+  <button id="btn-prev" onclick="changeSlide(-1)" disabled>← Précédent</button>
+  <div class="dots" id="dots"></div>
+  <span id="progress-label">1 / 10</span>
+  <button class="primary" id="btn-next" onclick="changeSlide(1)">Suivant →</button>
+</nav>
+
+<footer-bar>Fashion-Insta PoC IA — Cadrage COMEX</footer-bar>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const dotsEl = document.getElementById('dots');
+  const label  = document.getElementById('progress-label');
+  const btnP   = document.getElementById('btn-prev');
+  const btnN   = document.getElementById('btn-next');
+  let current  = 0;
+
+  // build dots
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  function goTo(n) {
+    slides[current].classList.remove('active');
+    dotsEl.children[current].classList.remove('active');
+    current = Math.max(0, Math.min(n, slides.length - 1));
+    slides[current].classList.add('active');
+    dotsEl.children[current].classList.add('active');
+    label.textContent = (current + 1) + ' / ' + slides.length;
+    btnP.disabled = current === 0;
+    btnN.disabled = current === slides.length - 1;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function changeSlide(dir) { goTo(current + dir); }
+
+  // keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   changeSlide(-1);
+  });
+</script>
+</body>
+</html>
